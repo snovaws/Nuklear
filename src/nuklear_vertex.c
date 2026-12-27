@@ -973,8 +973,12 @@ nk_draw_list_stroke_rect(struct nk_draw_list *list, struct nk_rect rect,
     NK_ASSERT(list);
     if (!list || !col.a) return;
     if (list->line_AA == NK_ANTI_ALIASING_ON) {
-        nk_draw_list_path_rect_to(list, nk_vec2(rect.x, rect.y),
-            nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
+        /* The stroke is centered on the path, so a path on the rect edge puts
+         * half of the line outside of the rect. Inset the path by half of the
+         * thickness so the line lies fully inside the rect. */
+        const float inset = thickness * 0.5f;
+        nk_draw_list_path_rect_to(list, nk_vec2(rect.x + inset, rect.y + inset),
+            nk_vec2(rect.x + rect.w - inset, rect.y + rect.h - inset), rounding);
     } else {
         nk_draw_list_path_rect_to(list, nk_vec2(rect.x-0.5f, rect.y-0.5f),
             nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
