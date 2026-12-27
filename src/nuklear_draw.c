@@ -416,6 +416,60 @@ nk_draw_image(struct nk_command_buffer *b, struct nk_rect r,
     cmd->col = col;
 }
 NK_API void
+nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
+    const struct nk_image *img, struct nk_color col)
+{
+    struct nk_command_image *cmd;
+    const int tile_w = img ? (int)img->region[2] : 0;
+    const int tile_h = img ? (int)img->region[3] : 0;
+    const int total_w = (int)r.w;
+    const int total_h = (int)r.h;
+    int x, y, w, h;
+
+    NK_ASSERT(b);
+    NK_ASSERT(img);
+    if (!b || !img) return;
+    if (b->use_clipping) {
+        const struct nk_rect *c = &b->clip;
+        if (c->w == 0 || c->h == 0 || !NK_INTERSECT(r.x, r.y, r.w, r.h, c->x, c->y, c->w, c->h))
+            return;
+    }
+    if (tile_w <= 0 || tile_h <= 0) {
+        nk_draw_image(b, r, img, col);
+        return;
+    }
+
+    /* Tiling: the image region repeats 1:1 (one texel per pixel) over r.
+     * The last tile in each row and column is cropped (both the quad and
+     * its texture region) so nothing is drawn outside of r. */
+    for (y = 0; y < total_h; y += tile_h) {
+        h = NK_MIN(tile_h, total_h - y);
+        for (x = 0; x < total_w; x += tile_w) {
+            w = NK_MIN(tile_w, total_w - x);
+            cmd = (struct nk_command_image*)
+                nk_command_buffer_push(b, NK_COMMAND_IMAGE, sizeof(*cmd));
+            if (!cmd) return;
+            cmd->x = (short)(r.x + (float)x);
+            cmd->y = (short)(r.y + (float)y);
+            cmd->w = (unsigned short)w;
+            cmd->h = (unsigned short)h;
+            cmd->img = *img;
+            cmd->img.region[2] = (nk_ushort)w;
+            cmd->img.region[3] = (nk_ushort)h;
+            cmd->col = col;
+        }
+    }
+}
+NK_INTERN void
+nk_draw_nine_slice_part(struct nk_command_buffer *b, struct nk_rect r,
+    const struct nk_image *img, struct nk_color col, nk_bool copy)
+{
+    if (copy)
+        nk_draw_image_tiled(b, r, img, col);
+    else
+        nk_draw_image(b, r, img, col);
+}
+NK_API void
 nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
     const struct nk_nine_slice *slc, struct nk_color col)
 {
@@ -444,9 +498,9 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
 
     /* top-center */
     IMG_RGN(rgnX + slc->l, rgnY, rgnW - slc->l - slc->r, slc->t);
-    nk_draw_image(b,
+    nk_draw_nine_slice_part(b,
         nk_rect(r.x + (float)slc->l, r.y, (float)(r.w - slc->l - slc->r), (float)slc->t),
-        &img, col);
+        &img, col, slc->copy);
 
     /* top-right */
     IMG_RGN(rgnX + rgnW - slc->r, rgnY, slc->r, slc->t);
@@ -456,21 +510,21 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
 
     /* center-left */
     IMG_RGN(rgnX, rgnY + slc->t, slc->l, rgnH - slc->t - slc->b);
-    nk_draw_image(b,
+    nk_draw_nine_slice_part(b,
         nk_rect(r.x, r.y + (float)slc->t, (float)slc->l, (float)(r.h - slc->t - slc->b)),
-        &img, col);
+        &img, col, slc->copy);
 
     /* center */
     IMG_RGN(rgnX + slc->l, rgnY + slc->t, rgnW - slc->l - slc->r, rgnH - slc->t - slc->b);
-    nk_draw_image(b,
+    nk_draw_nine_slice_part(b,
         nk_rect(r.x + (float)slc->l, r.y + (float)slc->t, (float)(r.w - slc->l - slc->r), (float)(r.h - slc->t - slc->b)),
-        &img, col);
+        &img, col, slc->copy);
 
     /* center-right */
     IMG_RGN(rgnX + rgnW - slc->r, rgnY + slc->t, slc->r, rgnH - slc->t - slc->b);
-    nk_draw_image(b,
+    nk_draw_nine_slice_part(b,
         nk_rect(r.x + r.w - (float)slc->r, r.y + (float)slc->t, (float)slc->r, (float)(r.h - slc->t - slc->b)),
-        &img, col);
+        &img, col, slc->copy);
 
     /* bottom-left */
     IMG_RGN(rgnX, rgnY + rgnH - slc->b, slc->l, slc->b);
@@ -480,9 +534,9 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
 
     /* bottom-center */
     IMG_RGN(rgnX + slc->l, rgnY + rgnH - slc->b, rgnW - slc->l - slc->r, slc->b);
-    nk_draw_image(b,
+    nk_draw_nine_slice_part(b,
         nk_rect(r.x + (float)slc->l, r.y + r.h - (float)slc->b, (float)(r.w - slc->l - slc->r), (float)slc->b),
-        &img, col);
+        &img, col, slc->copy);
 
     /* bottom-right */
     IMG_RGN(rgnX + rgnW - slc->r, rgnY + rgnH - slc->b, slc->r, slc->b);
