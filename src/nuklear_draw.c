@@ -427,8 +427,33 @@ nk_draw_image(struct nk_command_buffer *b, struct nk_rect r,
     cmd->h = (unsigned short)NK_MAX(0, r.h);
     cmd->img = *img;
     cmd->col = col;
+    cmd->angle = 0.0f;
     if (img->scissor)
         nk_draw_image_scissor(b, nk_rect(0, 0, 16384, 16384));
+}
+NK_API void
+nk_draw_image_rotated(struct nk_command_buffer *b, struct nk_rect r,
+    const struct nk_image *img, struct nk_color col, float angle_rad)
+{
+    struct nk_command_image *cmd;
+    NK_ASSERT(b);
+    if (!b) return;
+    if (b->use_clipping) {
+        const struct nk_rect *c = &b->clip;
+        if (c->w == 0 || c->h == 0 || !NK_INTERSECT(r.x, r.y, r.w, r.h, c->x, c->y, c->w, c->h))
+            return;
+    }
+
+    cmd = (struct nk_command_image*)
+        nk_command_buffer_push(b, NK_COMMAND_IMAGE, sizeof(*cmd));
+    if (!cmd) return;
+    cmd->x = (short)r.x;
+    cmd->y = (short)r.y;
+    cmd->w = (unsigned short)NK_MAX(0, r.w);
+    cmd->h = (unsigned short)NK_MAX(0, r.h);
+    cmd->img = *img;
+    cmd->col = col;
+    cmd->angle = angle_rad;
 }
 NK_API void
 nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
@@ -474,6 +499,7 @@ nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
             cmd->img.region[2] = (nk_ushort)w;
             cmd->img.region[3] = (nk_ushort)h;
             cmd->col = col;
+            cmd->angle = 0.0f;
         }
     }
     if (img->scissor)

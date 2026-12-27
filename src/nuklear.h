@@ -4710,6 +4710,7 @@ struct nk_command_image {
     unsigned short w, h;
     struct nk_image img;
     struct nk_color col;
+    float angle;
 };
 
 typedef void (*nk_command_custom_callback)(void *canvas, short x,short y,
@@ -4769,6 +4770,7 @@ NK_API void nk_fill_polygon(struct nk_command_buffer*, const float *points, int 
 /** misc */
 NK_API void nk_draw_image(struct nk_command_buffer*, struct nk_rect, const struct nk_image*, struct nk_color);
 NK_API void nk_draw_image_tiled(struct nk_command_buffer*, struct nk_rect, const struct nk_image*, struct nk_color);
+NK_API void nk_draw_image_rotated(struct nk_command_buffer*, struct nk_rect, const struct nk_image*, struct nk_color, float angle_rad);
 NK_API void nk_draw_nine_slice(struct nk_command_buffer*, struct nk_rect, const struct nk_nine_slice*, struct nk_color);
 NK_API void nk_draw_text(struct nk_command_buffer*, struct nk_rect, const char *text, int len, const struct nk_user_font*, struct nk_color, struct nk_color);
 NK_API void nk_push_scissor(struct nk_command_buffer*, struct nk_rect);
@@ -4981,6 +4983,7 @@ NK_API void nk_draw_list_fill_poly_convex(struct nk_draw_list*, const struct nk_
 
 /* misc */
 NK_API void nk_draw_list_add_image(struct nk_draw_list*, struct nk_image texture, struct nk_rect rect, struct nk_color);
+NK_API void nk_draw_list_add_image_rotated(struct nk_draw_list*, struct nk_image texture, struct nk_rect rect, struct nk_color, float angle_rad);
 NK_API void nk_draw_list_add_text(struct nk_draw_list*, const struct nk_user_font*, struct nk_rect, const char *text, int len, float font_height, struct nk_color);
 #ifdef NK_INCLUDE_COMMAND_USERDATA
 NK_API void nk_draw_list_push_userdata(struct nk_draw_list*, nk_handle userdata);

@@ -1125,6 +1125,70 @@ nk_draw_list_push_image_with_origin(struct nk_draw_list *list, nk_handle texture
     cmd->image_origin = desired_origin;
     return nk_true;
 }
+NK_INTERN void
+nk_draw_list_push_rect_uv_rotated(struct nk_draw_list *list, struct nk_rect rect,
+    struct nk_vec2 uva, struct nk_vec2 uvc, struct nk_color color, float angle_rad)
+{
+    void *vtx;
+    struct nk_vec2 uvb;
+    struct nk_vec2 uvd;
+    struct nk_vec2 a, b, c, d;
+    struct nk_colorf col;
+    nk_draw_index *idx;
+    nk_draw_index index;
+    const float cx = rect.x + rect.w * 0.5f;
+    const float cy = rect.y + rect.h * 0.5f;
+    const float hw = rect.w * 0.5f;
+    const float hh = rect.h * 0.5f;
+    const float cs = (float)NK_COS(angle_rad);
+    const float sn = (float)NK_SIN(angle_rad);
+    NK_ASSERT(list);
+    if (!list) return;
+
+    nk_color_fv(&col.r, color);
+    uvb = nk_vec2(uvc.x, uva.y);
+    uvd = nk_vec2(uva.x, uvc.y);
+
+    a = nk_vec2(cx + (-hw) * cs - (-hh) * sn, cy + (-hw) * sn + (-hh) * cs);
+    b = nk_vec2(cx + ( hw) * cs - (-hh) * sn, cy + ( hw) * sn + (-hh) * cs);
+    c = nk_vec2(cx + ( hw) * cs - ( hh) * sn, cy + ( hw) * sn + ( hh) * cs);
+    d = nk_vec2(cx + (-hw) * cs - ( hh) * sn, cy + (-hw) * sn + ( hh) * cs);
+
+    index = (nk_draw_index)list->vertex_count;
+    vtx = nk_draw_list_alloc_vertices(list, 4);
+    idx = nk_draw_list_alloc_elements(list, 6);
+    if (!vtx || !idx) return;
+
+    idx[0] = (nk_draw_index)(index + 0); idx[1] = (nk_draw_index)(index + 1);
+    idx[2] = (nk_draw_index)(index + 2); idx[3] = (nk_draw_index)(index + 0);
+    idx[4] = (nk_draw_index)(index + 2); idx[5] = (nk_draw_index)(index + 3);
+
+    vtx = nk_draw_vertex(vtx, &list->config, a, uva, col);
+    vtx = nk_draw_vertex(vtx, &list->config, b, uvb, col);
+    vtx = nk_draw_vertex(vtx, &list->config, c, uvc, col);
+    vtx = nk_draw_vertex(vtx, &list->config, d, uvd, col);
+}
+NK_API void
+nk_draw_list_add_image_rotated(struct nk_draw_list *list, struct nk_image texture,
+    struct nk_rect rect, struct nk_color color, float angle_rad)
+{
+    NK_ASSERT(list);
+    if (!list) return;
+
+    if (!nk_draw_list_push_image_with_origin(list, texture.handle, nk_vec2(0.0f, 0.0f)))
+        return;
+
+    if (nk_image_is_subimage(&texture)) {
+        struct nk_vec2 uv[2];
+        uv[0].x = (float)texture.region[0]/(float)texture.w;
+        uv[0].y = (float)texture.region[1]/(float)texture.h;
+        uv[1].x = (float)(texture.region[0] + texture.region[2])/(float)texture.w;
+        uv[1].y = (float)(texture.region[1] + texture.region[3])/(float)texture.h;
+        nk_draw_list_push_rect_uv_rotated(list, rect, uv[0], uv[1], color, angle_rad);
+    } else {
+        nk_draw_list_push_rect_uv_rotated(list, rect, nk_vec2(0.0f, 0.0f), nk_vec2(1.0f, 1.0f), color, angle_rad);
+    }
+}
 NK_API void
 nk_draw_list_add_image(struct nk_draw_list *list, struct nk_image texture,
     struct nk_rect rect, struct nk_color color)
@@ -1326,7 +1390,13 @@ nk_convert(struct nk_context *ctx, struct nk_buffer *cmds,
         } break;
         case NK_COMMAND_IMAGE: {
             const struct nk_command_image *i = (const struct nk_command_image*)cmd;
-            nk_draw_list_add_image(&ctx->draw_list, i->img, nk_rect(i->x, i->y, i->w, i->h), i->col);
+            if (i->angle != 0.0f) {
+                nk_draw_list_add_image_rotated(&ctx->draw_list, i->img,
+                    nk_rect(i->x, i->y, i->w, i->h), i->col, i->angle);
+            } else {
+                nk_draw_list_add_image(&ctx->draw_list, i->img,
+                    nk_rect(i->x, i->y, i->w, i->h), i->col);
+            }
         } break;
         case NK_COMMAND_CUSTOM: {
             const struct nk_command_custom *c = (const struct nk_command_custom*)cmd;
