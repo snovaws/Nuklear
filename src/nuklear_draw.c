@@ -392,6 +392,17 @@ nk_stroke_polyline(struct nk_command_buffer *b, const float *points, int point_c
         cmd->points[i].y = (short)points[i*2+1];
     }
 }
+NK_INTERN void
+nk_draw_image_scissor(struct nk_command_buffer *b, struct nk_rect r)
+{
+    struct nk_command_scissor *scmd = (struct nk_command_scissor*)
+        nk_command_buffer_push(b, NK_COMMAND_SCISSOR, sizeof(*scmd));
+    if (!scmd) return;
+    scmd->x = (short)r.x;
+    scmd->y = (short)r.y;
+    scmd->w = (unsigned short)NK_MAX(0, r.w);
+    scmd->h = (unsigned short)NK_MAX(0, r.h);
+}
 NK_API void
 nk_draw_image(struct nk_command_buffer *b, struct nk_rect r,
     const struct nk_image *img, struct nk_color col)
@@ -405,6 +416,8 @@ nk_draw_image(struct nk_command_buffer *b, struct nk_rect r,
             return;
     }
 
+    if (img->scissor)
+        nk_draw_image_scissor(b, r);
     cmd = (struct nk_command_image*)
         nk_command_buffer_push(b, NK_COMMAND_IMAGE, sizeof(*cmd));
     if (!cmd) return;
@@ -414,6 +427,8 @@ nk_draw_image(struct nk_command_buffer *b, struct nk_rect r,
     cmd->h = (unsigned short)NK_MAX(0, r.h);
     cmd->img = *img;
     cmd->col = col;
+    if (img->scissor)
+        nk_draw_image_scissor(b, nk_rect(0, 0, 16384, 16384));
 }
 NK_API void
 nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
@@ -439,6 +454,8 @@ nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
         return;
     }
 
+    if (img->scissor)
+        nk_draw_image_scissor(b, r);
     /* Tiling: the image region repeats 1:1 (one texel per pixel) over r.
      * The last tile in each row and column is cropped (both the quad and
      * its texture region) so nothing is drawn outside of r. */
@@ -459,6 +476,8 @@ nk_draw_image_tiled(struct nk_command_buffer *b, struct nk_rect r,
             cmd->col = col;
         }
     }
+    if (img->scissor)
+        nk_draw_image_scissor(b, nk_rect(0, 0, 16384, 16384));
 }
 NK_INTERN void
 nk_draw_nine_slice_part(struct nk_command_buffer *b, struct nk_rect r,
@@ -482,6 +501,8 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
     rgnH = slcimg->region[3];
 
     /* top-left */
+    nk_zero(&img, sizeof(img));
+    img.scissor = slcimg->scissor;
     img.handle = slcimg->handle;
     img.w = slcimg->w;
     img.h = slcimg->h;
