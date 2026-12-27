@@ -80,34 +80,64 @@ nk_draw_slider(struct nk_command_buffer *out, nk_flags state,
     }
 
     /* calculate slider background bar */
-    bar.x = bounds->x;
-    bar.y = (bounds->y + bounds->h*0.5f) - style->bar_height*0.5f;
-    bar.w = bounds->w;
-    bar.h = style->bar_height;
+    if (background->type == NK_STYLE_ITEM_NINE_SLICE) {
+        const float track_h = style->bar_height > 0.f ? style->bar_height : 18.f;
+        const float fill_h = NK_MAX(4.f, track_h * 0.44f);
+        const float fill_round = NK_MIN(style->rounding, fill_h * 0.5f);
+        const struct nk_rect track_rect = nk_rect(
+            bounds->x,
+            (visual_cursor->y + visual_cursor->h * 0.5f) - track_h * 0.5f,
+            bounds->w,
+            track_h);
 
-    /* filled background bar style */
-    fill.w = visual_cursor->x + 0.5f * visual_cursor->w - bar.x;
-    fill.x = bar.x;
-    fill.y = bar.y;
-    fill.h = bar.h;
+        bar.x = bounds->x;
+        bar.y = track_rect.y;
+        bar.w = bounds->w;
+        bar.h = track_h;
 
-    /* draw background */
-    switch(background->type) {
-        case NK_STYLE_ITEM_IMAGE:
-            nk_draw_image(out, *bounds, &background->data.image, nk_rgb_factor(nk_white, style->color_factor));
-            break;
-        case NK_STYLE_ITEM_NINE_SLICE:
-            nk_draw_nine_slice(out, *bounds, &background->data.slice, nk_rgb_factor(nk_white, style->color_factor));
-            break;
-        case NK_STYLE_ITEM_COLOR:
-            nk_fill_rect(out, *bounds, style->rounding, nk_rgb_factor(background->data.color, style->color_factor));
-            nk_stroke_rect(out, *bounds, style->rounding, style->border, nk_rgb_factor(style->border_color, style->color_factor));
-            break;
+        fill.x = bounds->x + 10.f;
+        fill.y = (visual_cursor->y + visual_cursor->h * 0.5f) - fill_h * 0.5f;
+        fill.w = NK_MAX(0.f, (visual_cursor->x + (visual_cursor->w * 0.5f)) - fill.x);
+        fill.h = fill_h;
+
+        nk_draw_nine_slice(out, track_rect, &background->data.slice, nk_rgb_factor(nk_white, style->color_factor));
+        if (bar_color.a > 0)
+            nk_fill_rect(out, bar, fill_round, nk_rgb_factor(bar_color, style->color_factor));
+        if (fill.w > 0.f) {
+            struct nk_rect hi = fill;
+            hi.h = NK_MIN(2.f, fill.h * 0.4f);
+            nk_fill_rect(out, fill, fill_round, nk_rgb_factor(style->bar_filled, style->color_factor));
+            nk_fill_rect(out, hi, 0.f, nk_rgba(240, 198, 134, 150));
+        }
+    } else {
+        bar.x = bounds->x;
+        bar.y = (bounds->y + bounds->h*0.5f) - style->bar_height*0.5f;
+        bar.w = bounds->w;
+        bar.h = style->bar_height;
+
+        /* filled background bar style */
+        fill.w = visual_cursor->x + 0.5f * visual_cursor->w - bar.x;
+        fill.x = bar.x;
+        fill.y = bar.y;
+        fill.h = bar.h;
+
+        /* draw background */
+        switch(background->type) {
+            case NK_STYLE_ITEM_IMAGE:
+                nk_draw_image(out, *bounds, &background->data.image, nk_rgb_factor(nk_white, style->color_factor));
+                break;
+            case NK_STYLE_ITEM_NINE_SLICE:
+                break;
+            case NK_STYLE_ITEM_COLOR:
+                nk_fill_rect(out, *bounds, style->rounding, nk_rgb_factor(background->data.color, style->color_factor));
+                nk_stroke_rect(out, *bounds, style->rounding, style->border, nk_rgb_factor(style->border_color, style->color_factor));
+                break;
+        }
+
+        /* draw slider bar */
+        nk_fill_rect(out, bar, style->rounding, nk_rgb_factor(bar_color, style->color_factor));
+        nk_fill_rect(out, fill, style->rounding, nk_rgb_factor(style->bar_filled, style->color_factor));
     }
-
-    /* draw slider bar */
-    nk_fill_rect(out, bar, style->rounding, nk_rgb_factor(bar_color, style->color_factor));
-    nk_fill_rect(out, fill, style->rounding, nk_rgb_factor(style->bar_filled, style->color_factor));
 
     /* draw cursor */
     if (cursor->type == NK_STYLE_ITEM_IMAGE)
