@@ -500,9 +500,22 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
     rgnW = slcimg->region[2];
     rgnH = slcimg->region[3];
 
+    /* center texture first, under the frame: the hollow frame is transparent inside */
+    if (slc->center_tex.id != 0) {
+        const float inset = (float)slc->center_inset;
+        const float cw = r.w - inset * 2.f;
+        const float ch = r.h - inset * 2.f;
+        if (cw > 0.f && ch > 0.f) {
+            struct nk_image center_img = nk_image_handle(slc->center_tex);
+            center_img.pin_origin = nk_true;
+            nk_draw_image(b, nk_rect(r.x + inset, r.y + inset, cw, ch), &center_img, col);
+        }
+    }
+
     /* top-left */
     nk_zero(&img, sizeof(img));
     img.scissor = slcimg->scissor;
+    img.pin_origin = nk_false;
     img.handle = slcimg->handle;
     img.w = slcimg->w;
     img.h = slcimg->h;
@@ -536,10 +549,12 @@ nk_draw_nine_slice(struct nk_command_buffer *b, struct nk_rect r,
         &img, col, slc->copy);
 
     /* center */
-    IMG_RGN(rgnX + slc->l, rgnY + slc->t, rgnW - slc->l - slc->r, rgnH - slc->t - slc->b);
-    nk_draw_nine_slice_part(b,
-        nk_rect(r.x + (float)slc->l, r.y + (float)slc->t, (float)(r.w - slc->l - slc->r), (float)(r.h - slc->t - slc->b)),
-        &img, col, slc->copy);
+    if (slc->center_tex.id == 0) {
+        IMG_RGN(rgnX + slc->l, rgnY + slc->t, rgnW - slc->l - slc->r, rgnH - slc->t - slc->b);
+        nk_draw_nine_slice_part(b,
+            nk_rect(r.x + (float)slc->l, r.y + (float)slc->t, (float)(r.w - slc->l - slc->r), (float)(r.h - slc->t - slc->b)),
+            &img, col, slc->copy);
+    }
 
     /* center-right */
     IMG_RGN(rgnX + rgnW - slc->r, rgnY + slc->t, slc->r, rgnH - slc->t - slc->b);

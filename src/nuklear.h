@@ -272,8 +272,8 @@ struct nk_rect {float x,y,w,h;};
 struct nk_recti {short x,y,w,h;};
 typedef char nk_glyph[NK_UTF_SIZE];
 typedef union {void *ptr; int id;} nk_handle;
-struct nk_image {nk_handle handle; nk_ushort w, h; nk_ushort region[4]; nk_bool scissor;};
-struct nk_nine_slice {struct nk_image img; nk_ushort l, t, r, b; nk_bool copy;};
+struct nk_image {nk_handle handle; nk_ushort w, h; nk_ushort region[4]; nk_bool scissor; nk_bool pin_origin;};
+struct nk_nine_slice {struct nk_image img; nk_ushort l, t, r, b; nk_bool copy; nk_handle center_tex; nk_ushort center_inset;};
 struct nk_cursor {struct nk_image img; struct nk_vec2 size, offset;};
 struct nk_scroll {nk_uint x, y;};
 
@@ -4913,6 +4913,7 @@ struct nk_draw_command {
     unsigned int elem_count; /**< number of elements in the current draw batch */
     struct nk_rect clip_rect; /**< current screen clipping rectangle */
     nk_handle texture; /**< current texture to set */
+    struct nk_vec2 image_origin; /**< top-left screen-space origin of the non-subimage quad */
 #ifdef NK_INCLUDE_COMMAND_USERDATA
     nk_handle userdata;
 #endif

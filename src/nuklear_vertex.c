@@ -150,6 +150,7 @@ nk_draw_list_push_command(struct nk_draw_list *list, struct nk_rect clip,
     cmd->elem_count = 0;
     cmd->clip_rect = clip;
     cmd->texture = texture;
+    cmd->image_origin = nk_vec2(0.0f, 0.0f);
 #ifdef NK_INCLUDE_COMMAND_USERDATA
     cmd->userdata = list->userdata;
 #endif
@@ -1105,6 +1106,21 @@ nk_draw_list_push_rect_uv(struct nk_draw_list *list, struct nk_vec2 a,
     vtx = nk_draw_vertex(vtx, &list->config, c, uvc, col);
     vtx = nk_draw_vertex(vtx, &list->config, d, uvd, col);
 }
+NK_INTERN nk_bool
+nk_draw_list_push_image_with_origin(struct nk_draw_list *list, nk_handle texture,
+    struct nk_vec2 desired_origin)
+{
+    struct nk_draw_command *cmd;
+    nk_draw_list_push_image(list, texture);
+    if (!list->cmd_count) return nk_false;
+    cmd = nk_draw_list_command_last(list);
+    if (cmd->elem_count > 0 && (cmd->image_origin.x != desired_origin.x || cmd->image_origin.y != desired_origin.y)) {
+        cmd = nk_draw_list_push_command(list, cmd->clip_rect, texture);
+        if (!cmd) return nk_false;
+    }
+    cmd->image_origin = desired_origin;
+    return nk_true;
+}
 NK_API void
 nk_draw_list_add_image(struct nk_draw_list *list, struct nk_image texture,
     struct nk_rect rect, struct nk_color color)
@@ -1112,7 +1128,9 @@ nk_draw_list_add_image(struct nk_draw_list *list, struct nk_image texture,
     NK_ASSERT(list);
     if (!list) return;
     /* push new command with given texture */
-    nk_draw_list_push_image(list, texture.handle);
+    if (!nk_draw_list_push_image_with_origin(list, texture.handle,
+            texture.pin_origin ? nk_vec2(rect.x, rect.y) : nk_vec2(0.0f, 0.0f)))
+        return;
     if (nk_image_is_subimage(&texture)) {
         /* add region inside of the texture  */
         struct nk_vec2 uv[2];
