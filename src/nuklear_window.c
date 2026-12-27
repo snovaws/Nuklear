@@ -230,7 +230,7 @@ nk_begin_titled(struct nk_context *ctx, const char *name, const char *title,
                     iter->bounds: nk_rect(iter->bounds.x, iter->bounds.y, iter->bounds.w, h);
                 if (NK_INTERSECT(win_bounds.x, win_bounds.y, win_bounds.w, win_bounds.h,
                     iter_bounds.x, iter_bounds.y, iter_bounds.w, iter_bounds.h) &&
-                    (!(iter->flags & NK_WINDOW_HIDDEN)))
+                    !(iter->flags & NK_WINDOW_HIDDEN) && !(iter->flags & NK_WINDOW_NO_INPUT))
                     break;
 
                 if (iter->popup.win && iter->popup.active && !(iter->flags & NK_WINDOW_HIDDEN) &&
@@ -251,7 +251,7 @@ nk_begin_titled(struct nk_context *ctx, const char *name, const char *title,
                 iter->bounds: nk_rect(iter->bounds.x, iter->bounds.y, iter->bounds.w, h);
                 if (NK_INBOX(ctx->input.mouse.pos.x, ctx->input.mouse.pos.y,
                     iter_bounds.x, iter_bounds.y, iter_bounds.w, iter_bounds.h) &&
-                    !(iter->flags & NK_WINDOW_HIDDEN))
+                    !(iter->flags & NK_WINDOW_HIDDEN) && !(iter->flags & NK_WINDOW_NO_INPUT))
                     break;
                 if (iter->popup.win && iter->popup.active && !(iter->flags & NK_WINDOW_HIDDEN) &&
                     NK_INTERSECT(win_bounds.x, win_bounds.y, win_bounds.w, win_bounds.h,
@@ -286,6 +286,34 @@ nk_begin_titled(struct nk_context *ctx, const char *name, const char *title,
                 win->flags |= NK_WINDOW_ROM;
         }
     }
+
+    /* Allow hover/input on any non-NO_INPUT window under the cursor when no
+     * higher interactive window or popup covers it */
+    if (!(win->flags & NK_WINDOW_NO_INPUT) && !(win->flags & NK_WINDOW_HIDDEN) &&
+        NK_INBOX(ctx->input.mouse.pos.x, ctx->input.mouse.pos.y,
+                 win->bounds.x, win->bounds.y, win->bounds.w, win->bounds.h)) {
+        struct nk_window *top = win->next;
+        int covered = 0;
+        while (top) {
+            if (!(top->flags & NK_WINDOW_HIDDEN) && !(top->flags & NK_WINDOW_NO_INPUT) &&
+                NK_INBOX(ctx->input.mouse.pos.x, ctx->input.mouse.pos.y,
+                         top->bounds.x, top->bounds.y, top->bounds.w, top->bounds.h)) {
+                covered = 1;
+                break;
+            }
+            if (top->popup.win && top->popup.active && !(top->flags & NK_WINDOW_HIDDEN) &&
+                NK_INBOX(ctx->input.mouse.pos.x, ctx->input.mouse.pos.y,
+                         top->popup.win->bounds.x, top->popup.win->bounds.y,
+                         top->popup.win->bounds.w, top->popup.win->bounds.h)) {
+                covered = 1;
+                break;
+            }
+            top = top->next;
+        }
+        if (!covered)
+            win->flags &= ~(nk_flags)NK_WINDOW_ROM;
+    }
+
     win->layout = (struct nk_panel*)nk_create_panel(ctx);
     ctx->current = win;
     ret = nk_panel_begin(ctx, title, NK_PANEL_WINDOW);
